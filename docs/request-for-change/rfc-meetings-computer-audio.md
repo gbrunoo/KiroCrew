@@ -132,7 +132,9 @@ revised accordingly.
 What Electron documents for macOS, next to what the shell ships. The shell
 figures were read from the installed desktop build 0.17.0-6 on 2026-12-31:
 Electron 44.9.1, with `NSAudioCaptureUsageDescription` present in its
-`Info.plist`. Nothing in this table has been run in the shell.
+`Info.plist`. Nothing in this table has been run in the shell itself; the
+handler route was measured on the same Electron version, see *Measured on
+2026-12-31* below.
 
 | Route | Needs | In the shell today |
 |---|---|---|
@@ -149,6 +151,23 @@ Two details matter for the design:
   permission looks like to the renderer (no track, an ended track, or a silent
   one) is not documented, so Phase 0 measures it: the "stream returned without
   an audio track" check of Q2 may not be enough in the shell.
+
+### Measured on 2026-12-31
+
+The handler route was run outside the shell: a bare Electron 44.9.1 window
+(Chromium 152, macOS 26.7.5, arm64) loaded the author's standalone app from the
+local dashboard and answered its `getDisplayMedia` call with a screen source
+and `audio: "loopback"`.
+
+| Case | What the page received |
+|---|---|
+| Screen recording allowed for the Electron app | One video track and one audio track (label `System audio`, `live`, not muted). The audio peak was between 0.45 and 0.55 in each of six consecutive 5-second windows while another application played speech, and the app transcribed that speech as `Others` (10 segments, next to 1 `You` segment). |
+| Screen recording refused | `desktopCapturer.getSources` failed in the handler, the handler denied the request, and the page's call rejected with `AbortError: Invalid capture constraints`. |
+
+So Electron 44.9.1 delivers system audio on macOS through the handler grant,
+and a refused screen-recording permission is a rejection the page can see, not
+a silent track. Still not measured: the same grant inside the shell's own
+build, a refused system-audio permission, and the system-picker route.
 
 ## Goals
 
@@ -276,9 +295,11 @@ three points, measured in a build of the shell on macOS 14.2+:
    `useSystemPicker: true` on macOS 15+ return system audio when the page asks
    for audio?
 
+Point 1 was answered yes on a bare Electron 44.9.1 on 2026-12-31 (see
+*Measured on 2026-12-31*); it remains to repeat it in a build of the shell.
 Points 1 and 2 are blocked on nothing; one afternoon. Point 3 waits for the
-Electron upgrade. Expected answers, from Electron's documentation: yes for 1
-and 3; 2 is unknown.
+Electron upgrade, and its expected answer, from Electron's documentation, is
+yes. Point 2 is unknown.
 
 ### Phase 1: browser capture, mixed before the worklet
 
@@ -376,4 +397,6 @@ pointed out the Meetings move and the closed Electron issue. Code citations
 are against core `2aafa6c7` and the Meetings app `411b3492` (0.1.8). The
 Electron facts are read from Electron's documentation and issue tracker, and
 the shell's Electron version and usage key from the installed desktop build
-0.17.0-6; none of the macOS shell behaviour has been measured yet (Phase 0).
+0.17.0-6. The handler route was measured the same day on a bare Electron
+44.9.1 (gbrunoo, macOS 26.7.5); nothing has been measured inside the shell's
+own build yet (Phase 0).
